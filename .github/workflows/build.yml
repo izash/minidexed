@@ -24,7 +24,32 @@ jobs:
 
       - name: Get specific commits of git submodules
         run: sh -ex ./submod.sh
+      - name: Apply CC60→TG-jump patch
+        run: |
+          patch -p1 << 'EOF'
+          *** Begin Patch
+          *** Update File: src/midi_handler.cpp
+          @@ -250,6 +250,20 @@ void MidiHandler::processControlChange(uint8_t ch, uint8_t cc, uint8_t value) {
+               // existing CC handling...
 
+               // CC 94 detune/effect depth already handled above
+          +
+          +    // ---- New: CC 60 → direct TG display jump (1–8) ----
+          +    if (cc == 60 && value >= 1 && value <= 8) {
+          +        if (config.EnableCC60TGJump) {
+          +            display_index = (value - 1) & 0x07;
+          +            display.updateTG(display_index);
+          +        }
+          +        return;
+          +    }
+          *** End Patch
+          EOF
+
+      - name: Ensure ini flag for CC60 TG-jump
+        run: |
+          INI=boot/MiniDexed.ini
+          grep -q '^EnableCC60TGJump=' "$INI" \
+            || (echo 'EnableCC60TGJump=1' | cat - "$INI" > /tmp/new.ini && mv /tmp/new.ini "$INI")
       - name: Create sdcard directory
         run: mkdir -p ./sdcard/
 
